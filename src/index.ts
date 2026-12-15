@@ -52,8 +52,11 @@ export default {
       await load(ctx).catch(() => undefined);
       const tracked = shared.records.has(event.sessionID);
       const child = tracked || (await isChild(event.sessionID).catch(() => false));
-      if (child) for (const name of PARENT_TOOLS) delete event.tools[name];
-      if (!tracked) for (const name of CHILD_TOOLS) delete event.tools[name];
+      // OpenCode 2.2.7 can send this hook without a tools map; skip the split instead of throwing, so tracked children still get their note.
+      if (event.tools) {
+        if (child) for (const name of PARENT_TOOLS) delete event.tools[name];
+        if (!tracked) for (const name of CHILD_TOOLS) delete event.tools[name];
+      }
       if (tracked) event.system.push({ type: "text", text: CHILD_SYSTEM_NOTE });
     });
 

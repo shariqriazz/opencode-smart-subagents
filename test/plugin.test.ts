@@ -380,6 +380,31 @@ test("setup registers the tools and skill, and the context hook splits parent an
   if (typeof cleanup === "function") await cleanup();
 });
 
+test("the context hook tolerates an event without a tools map", async () => {
+  resetState();
+  const fake = fakeContext();
+  fake.addSession({ id: "ses_parent" });
+  fake.addSession({ id: "ses_kid", parentID: "ses_parent" });
+  const { cleanup } = await setupPlugin(fake);
+
+  // OpenCode 2.2.7 can invoke the context hook with no tools map; the hook must not throw and must still note tracked children.
+  const event = (sessionID: string) => ({ sessionID, system: [] as { type: string; text: string }[] });
+  const parent = event("ses_parent");
+  await fake.hooks.context!(parent);
+  assert.equal(parent.system.length, 0);
+
+  const kid = event("ses_kid");
+  await fake.hooks.context!(kid);
+  assert.equal(kid.system.length, 0);
+
+  fake.addSession({ id: "ses_tracked", parentID: "ses_parent" });
+  state().records.set("ses_tracked", { id: "ses_tracked", parentID: "ses_parent", agent: "general", description: "d", status: "running", createdAt: 1, updatedAt: 1 });
+  const tracked = event("ses_tracked");
+  await fake.hooks.context!(tracked);
+  assert.deepEqual(tracked.system, [{ type: "text", text: CHILD_SYSTEM_NOTE }]);
+  if (typeof cleanup === "function") await cleanup();
+});
+
 test("a background subagent reports to its parent, and a child cannot start subagents", async () => {
   resetState();
   const fake = fakeContext();
